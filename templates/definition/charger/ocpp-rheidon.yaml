@@ -15,7 +15,7 @@ requirements:
     en: |
       Requires firmware 2.1.7.2.1.9 or later.
       In the app under "External management", enable "External control" and enter `ws://<evcc-host>:8887/<stationid>` as address.
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 caveats:
   - description:
       de: Die Box meldet für L1–L3 immer identische Ströme. Bei einphasigem Betrieb (Schuko-Adapter) die Phasen im Ladepunkt fest auf 1 einstellen.

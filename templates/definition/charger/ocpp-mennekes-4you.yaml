@@ -23,7 +23,7 @@ products:
       generic: AMTRON 4Business 700 22 kW (OCPP)
 capabilities: ["rfid", "dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 protocols: [ocpp]
 params:
   - preset: ocpp

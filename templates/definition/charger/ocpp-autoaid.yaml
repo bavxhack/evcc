@@ -8,7 +8,7 @@ products:
       generic: Business Wallbox
 capabilities: ["rfid", "dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 protocols: [ocpp]
 params:
   - preset: ocpp

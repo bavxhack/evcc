@@ -5,7 +5,7 @@ products:
       generic: Mini Connect
 capabilities: ["dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
   description:
     de: |
       Die OCPP-Funktion der Wallbox muss aktiviert sein. Falls nicht, wende dich an den Grizzl-E Support.

@@ -5,7 +5,7 @@ products:
       generic: BCP EV charger
 capabilities: ["rfid", "dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 protocols: [ocpp]
 params:
   - preset: ocpp
