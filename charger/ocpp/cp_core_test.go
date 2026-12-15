@@ -338,3 +338,11 @@ func TestBootTriggerRejectedAfterDisconnect(t *testing.T) {
 
 	assert.False(t, cp.Connected(), "rejected trigger after disconnect must not mark the station connected")
 }
+
+func TestRemoteStartIDTag(t *testing.T) {
+	cp := &CP{IdTag: "station"}
+	assert.Equal(t, "configured", cp.RemoteStartIDTag("configured"))
+	assert.Equal(t, "station", cp.RemoteStartIDTag(""))
+	cp.IdTag = "identifier-longer-than-twenty"
+	assert.Equal(t, "evcc", cp.RemoteStartIDTag(""))
+}

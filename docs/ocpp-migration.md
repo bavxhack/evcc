@@ -12,7 +12,7 @@
 | --- | --- |
 | stationid, connector | Identität im URL-Pfad und Anschluss, standardmäßig 1. Eine leere ID nur bei einer einzelnen Station verwenden. |
 | chargingprofile | TxDefaultProfile oder TxProfile |
-| remotestart, idtag | Optionaler Startbefehl bei Preparing. Das Standard-ID-Tag ist evcc. Keine RFID-Zugangsdaten ins Log schreiben. |
+| remotestart, idtag | Optionaler Startbefehl bei Preparing. Ohne konfiguriertes ID-Tag verwendet der Treiber die von Alfen gemeldete Plug-and-Charge-ID, sofern vorhanden und gültig. Sonst verwendet er `evcc`. |
 | metervalues | Kommagetrennte Messgrößen. Ein führendes Minus schließt Messgrößen aus der automatischen Auswahl aus. |
 | meterinterval, timeout | Abtastintervall und Auslöser für die Messwertabfrage, standardmäßig 10s und 30s |
 | connecttimeout | Wartezeit für die erstmalige Stationsverbindung, standardmäßig 5m. Weitere Protokollanfragen haben eigene Fristen. |

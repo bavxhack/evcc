@@ -84,10 +84,7 @@ func (opt ocppOptions) open(ctx context.Context) (*OCPP, error) {
 	}
 	var remote string
 	if opt.RemoteStart {
-		remote = opt.IDTag
-		if remote == "" {
-			remote = "evcc"
-		}
+		remote = station.RemoteStartIDTag(opt.IDTag)
 	}
 	life, cancel := context.WithCancel(ctx)
 	port, err := ocpp.NewConnector(life, log, opt.Connector, station, remote, opt.MeterInterval)

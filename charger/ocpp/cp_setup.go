@@ -24,6 +24,7 @@ var setupConfigurationKeys = []string{
 	KeyMeterValuesSampledDataMaxLength,
 	KeyNumberOfConnectors,
 	KeySupportedFeatureProfiles,
+	KeyAlfenPlugAndChargeIdentifier,
 }
 
 func (cp *CP) Setup(ctx context.Context, meterValues string, meterInterval time.Duration, forcePowerCtrl, noChangeAvailability bool) error {
@@ -123,7 +124,6 @@ func (cp *CP) Setup(ctx context.Context, meterValues string, meterInterval time.
 		// vendor-specific keys
 		case match(KeyAlfenPlugAndChargeIdentifier):
 			cp.IdTag = *opt.Value
-			cp.log.DEBUG.Printf("overriding default `idTag` with Alfen-specific value: %s", cp.IdTag)
 
 		case match(KeyEvBoxSupportedMeasurands):
 			if meterValues == "" {
@@ -250,4 +250,17 @@ func (cp *CP) ProfileSettings() ProfileSettings {
 	cp.settings.RLock()
 	defer cp.settings.RUnlock()
 	return ProfileSettings{cp.ChargingProfileId, cp.StackLevel, cp.ChargingRateUnit, cp.PhaseSwitching, cp.HasRemoteTriggerFeature}
+}
+
+// RemoteStartIDTag resolves a configured or station-provided OCPP identifier.
+func (cp *CP) RemoteStartIDTag(configured string) string {
+	if configured != "" {
+		return configured
+	}
+	cp.settings.RLock()
+	defer cp.settings.RUnlock()
+	if id := cp.IdTag; id != "" && len(id) <= 20 {
+		return id
+	}
+	return "evcc"
 }
