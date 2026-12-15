@@ -1,6 +1,7 @@
 package ocpp
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -153,13 +154,19 @@ func (conn *Connector) OnMeterValues(request *core.MeterValuesRequest) (*core.Me
 					}
 
 					sample.Value = strings.TrimSpace(sample.Value)
+					value, err := strconv.ParseFloat(sample.Value, 64)
+					scaled := scale(value, sample.Unit)
+					if err != nil || math.IsNaN(scaled) || math.IsInf(scaled, 0) {
+						continue
+					}
 
 					key := getSampleKey(sample)
 					isTotal := key == types.MeasurandEnergyActiveImportRegister
 
 					// a lifetime register is never zero, some chargers (Huawei) report 0 outside transactions.
 					// A total older than the meterStart baseline must not replace it.
-					if !isZeroEnergy(sample) && (!isTotal || !meterValue.Timestamp.Time.Before(conn.energyTimestamp)) {
+					zeroEnergy := sample.Measurand == types.MeasurandEnergyActiveImportRegister && value == 0
+					if !zeroEnergy && (!isTotal || !meterValue.Timestamp.Time.Before(conn.energyTimestamp)) {
 						conn.measurements[key] = sample
 						if isTotal {
 							conn.energyTimestamp = meterValue.Timestamp.Time
@@ -285,16 +292,6 @@ func (conn *Connector) assumeMeterStopped() {
 			}
 		}
 	}
-}
-
-// isZeroEnergy returns true if sample is a total or phase energy register reading of zero.
-func isZeroEnergy(sample types.SampledValue) bool {
-	if sample.Measurand != types.MeasurandEnergyActiveImportRegister {
-		return false
-	}
-
-	f, err := strconv.ParseFloat(sample.Value, 64)
-	return err == nil && f == 0
 }
 
 func (conn *Connector) updateEnergyRegister(wh float64) {

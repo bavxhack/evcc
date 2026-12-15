@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · {{.Brand}}</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --canvas: #f2f4f3;
+      --surface: #fff;
+      --ink: #17201c;
+      --muted: #52635a;
+      --line: #b7c3bc;
+      --accent: #75e2ae;
+      --error: #9e1d36;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas: #151c18;
+        --surface: #202a24;
+        --ink: #f1f8f4;
+        --muted: #bdd1c5;
+        --line: #647d70;
+        --error: #ffabb7;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      min-height: 100dvh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 1.25rem;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main {
+      width: min(100%, 26rem);
+      padding: clamp(1.5rem, 6vw, 2.5rem);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--surface);
+    }
+    .brand { margin: 0; color: var(--muted); font-weight: 700; }
+    h1 { margin: .25rem 0 1.5rem; font-size: 1.8rem; }
+    form { display: grid; gap: .75rem; }
+    label { font-weight: 600; }
+    input, button { width: 100%; padding: .7rem .85rem; border-radius: .5rem; font: inherit; }
+    input { border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+    button { border: 1px solid transparent; background: var(--accent); color: #17201c; font-weight: 700; cursor: pointer; }
+    :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+    a { color: inherit; }
+    [role="alert"] { margin: 0; color: var(--error); }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">{{.Brand}}</p>
+    <h1>{{.Title}}</h1>
+    <form method="post">
+      {{if .SignedIn}}
+      <a href="./">{{.Back}}</a>
+      <button type="submit" name="logout" value="1">{{.Logout}}</button>
+      {{else}}
+      <label for="password">{{.Password}}</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+      {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+      <button type="submit">{{.Submit}}</button>
+      {{end}}
+    </form>
+  </main>
+</body>
+</html>

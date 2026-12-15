@@ -19,7 +19,7 @@ var (
 func init() {
 	// fields that are not covered by template params (yet)
 	additional := []string{
-		"sponsortoken", "plant", // global settings
+		"sponsortoken", "plant", "sitepassword", // global settings
 		"app", "chats", "recipients", // push messaging
 	}
 

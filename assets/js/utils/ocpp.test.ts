@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { stationEntries } from "./ocpp";
+import { getOcppUrl, stationEntries } from "./ocpp";
 import { OCPP_FORWARDER_MODE as MODE, OCPP_STATION_STATUS as STATUS } from "@/types/evcc";
 
 describe("stationEntries", () => {
@@ -87,4 +87,12 @@ describe("stationEntries", () => {
     expect(result[0]?.forwardings.map((f) => f.state)).toEqual(["waiting"]);
     expect(result[2]?.forwardings.map((f) => f.state)).toEqual(["waiting"]);
   });
+});
+
+test("uses the listener transport and port for station setup", () => {
+  for (const tls of [true, false]) {
+    expect(getOcppUrl({ config: { port: 9876, tls }, status: { stations: [] } })).toBe(
+      `${tls ? "wss" : "ws"}://${window.location.hostname}:9876/`
+    );
+  }
 });

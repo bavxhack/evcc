@@ -14,7 +14,7 @@ products:
       generic: witty park 2
 capabilities: ["rfid", "dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 protocols: [ocpp]
 params:
   - preset: ocpp

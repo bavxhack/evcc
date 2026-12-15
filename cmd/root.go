@@ -234,7 +234,11 @@ func runRoot(cmd *cobra.Command, args []string) {
 					Status: ocpp.GetStatus(),
 				}}
 			})
-			log.INFO.Printf("OCPP local url:    ws://127.0.0.1:%d/<stationId>", conf.Ocpp.Port)
+			scheme := "ws"
+			if ocpp.CurrentConfig().TLS {
+				scheme = "wss"
+			}
+			log.INFO.Printf("OCPP local url:    %s://127.0.0.1:%d/<stationId>", scheme, ocpp.Port())
 			if ocpp.ExternalUrl() != "" {
 				log.INFO.Printf("OCPP external url: %s/<stationId>", ocpp.ExternalUrl())
 			}
@@ -262,6 +266,15 @@ func runRoot(cmd *cobra.Command, args []string) {
 	// create web server
 	socketHub := server.NewSocketHub()
 	httpd := server.NewHTTPd(fmt.Sprintf(":%d", conf.Network.Port), socketHub, customization)
+
+	authObject := auth.New()
+	sitePassword := conf.SitePassword
+	if password, configured := os.LookupEnv("EVCC_SITEPASSWORD"); configured {
+		sitePassword = password
+	}
+	if err := httpd.ProtectSite(sitePassword, customization.Brand, authObject); err != nil {
+		log.FATAL.Fatal(err)
+	}
 
 	// start serving in background, watch for “routine‐only” errors
 	go func() {
@@ -517,8 +530,6 @@ func runRoot(cmd *cobra.Command, args []string) {
 		<-signalC                        // wait for signal
 		once.Do(func() { close(stopC) }) // signal loop to end
 	}()
-
-	authObject := auth.New()
 
 	// allow web access for vehicles
 	configureAuth(httpd.Router(), server.EnsureAuthHandler(authObject), valueChan)

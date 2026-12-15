@@ -8,7 +8,7 @@ products:
       generic: SCharger-22KT-S0
 capabilities: ["dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 protocols: [ocpp]
 params:
   - preset: ocpp

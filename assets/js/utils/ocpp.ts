@@ -12,7 +12,7 @@ export function getOcppUrl(ocpp: Ocpp): string {
   if (ocpp.status?.externalUrl) {
     return ocpp.status.externalUrl;
   }
-  return `ws://${window.location.hostname}:${ocpp.config.port}/`;
+  return `${ocpp.config.tls ? "wss" : "ws"}://${window.location.hostname}:${ocpp.config.port}/`;
 }
 
 export function getOcppUrlWithStationId(ocpp: Ocpp): string {

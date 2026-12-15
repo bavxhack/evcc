@@ -25,6 +25,14 @@ password: secretpass123`,
 			redacted: []string{"secretpass123"},
 		},
 		{
+			name: "redact site password",
+			input: `sitepassword: |-
+  dashboard-secret
+interval: 30s`,
+			expected: []string{"sitepassword: *****", "interval: 30s"},
+			redacted: []string{"dashboard-secret"},
+		},
+		{
 			name: "redact params marked as private",
 			input: `vehicle:
   vin: W1234567890123456

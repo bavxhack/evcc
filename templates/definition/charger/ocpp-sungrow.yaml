@@ -5,7 +5,7 @@ products:
       generic: AC011E
 capabilities: ["mA", "rfid", "dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 protocols: [ocpp]
 params:
   - preset: ocpp
