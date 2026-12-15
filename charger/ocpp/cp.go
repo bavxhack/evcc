@@ -3,6 +3,7 @@ package ocpp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -15,12 +16,14 @@ import (
 // Since ocpp-go interfaces at charge point level, we need to manage multiple connector separately
 
 type CP struct {
-	settings    sync.RWMutex
-	mu          sync.RWMutex
-	cs          *CS // central system this charge point is registered with
-	log         *util.Logger
-	onceConnect sync.Once
-	onceMonitor sync.Once
+	settings                      sync.RWMutex
+	mu                            sync.RWMutex
+	cs                            *CS // central system this charge point is registered with
+	log                           *util.Logger
+	onceConnect                   sync.Once
+	monitorMu                     sync.Mutex
+	monitors                      []*rebootSetup
+	monitorRunning, rebootPending bool
 
 	id string
 
@@ -252,33 +255,62 @@ func (cp *CP) HasConnected() <-chan struct{} {
 	return cp.connectC
 }
 
-// MonitorReboot ensures the given function runs only once per CP instance.
-// Used to start the reboot monitor goroutine for multi-connector charge points.
-func (cp *CP) MonitorReboot(ctx context.Context, setup func() error) {
-	cp.onceMonitor.Do(func() {
-		// drain boot notification from initial setup
-		select {
-		case <-cp.bootNotificationRequestC:
-		default:
-		}
+type rebootSetup struct {
+	ctx context.Context
+	run func() error
+}
 
-		go cp.monitorReboot(ctx, setup)
+// MonitorReboot registers a live connector's station setup for future boot notifications.
+func (cp *CP) MonitorReboot(ctx context.Context, setup func() error) {
+	entry := &rebootSetup{ctx, setup}
+	cp.monitorMu.Lock()
+	cp.monitors = append(cp.monitors, entry)
+	cp.monitorMu.Unlock()
+
+	context.AfterFunc(ctx, func() {
+		cp.monitorMu.Lock()
+		cp.monitors = slices.DeleteFunc(cp.monitors, func(candidate *rebootSetup) bool {
+			return candidate == entry
+		})
+		cp.monitorMu.Unlock()
 	})
 }
 
-func (cp *CP) monitorReboot(ctx context.Context, setup func() error) {
+func (cp *CP) scheduleRebootSetup() {
+	cp.monitorMu.Lock()
+	defer cp.monitorMu.Unlock()
+	if len(cp.monitors) == 0 {
+		return
+	}
+	cp.rebootPending = true
+	if !cp.monitorRunning {
+		cp.monitorRunning = true
+		go cp.runRebootSetup()
+	}
+}
+
+func (cp *CP) runRebootSetup() {
 	for {
-		select {
-		case <-ctx.Done():
-			return
-
-		case boot := <-cp.bootNotificationRequestC:
-			cp.log.INFO.Printf("reboot detected (model: %s, vendor: %s), re-initializing",
-				boot.ChargePointModel, boot.ChargePointVendor)
-
-			if err := setup(); err != nil {
-				cp.log.ERROR.Printf("failed to re-initialize after reboot: %v", err)
+		cp.monitorMu.Lock()
+		var setup *rebootSetup
+		if cp.rebootPending {
+			for _, candidate := range cp.monitors {
+				if candidate.ctx.Err() == nil {
+					setup = candidate
+					break
+				}
 			}
+		}
+		cp.rebootPending = false
+		if setup == nil {
+			cp.monitorRunning = false
+			cp.monitorMu.Unlock()
+			return
+		}
+		cp.monitorMu.Unlock()
+
+		if err := setup.run(); err != nil && setup.ctx.Err() == nil {
+			cp.log.ERROR.Printf("failed to re-initialize after reboot: %v", err)
 		}
 	}
 }

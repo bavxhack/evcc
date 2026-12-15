@@ -66,7 +66,7 @@ func (opt ocppOptions) open(ctx context.Context) (*OCPP, error) {
 		return nil, err
 	}
 	log := util.NewLogger("ocpp")
-	configure := func(p *ocpp.CP) error {
+	configure := func(ctx context.Context, p *ocpp.CP) error {
 		return p.Setup(ctx, opt.MeterValues, opt.MeterInterval, opt.ForcePowerCtrl, opt.NoChangeAvailability)
 	}
 	station, err := server.RegisterChargepoint(opt.StationID, func() *ocpp.CP { return ocpp.NewChargePoint(log, server, opt.StationID) }, func(p *ocpp.CP) error {
@@ -76,13 +76,12 @@ func (opt ocppOptions) open(ctx context.Context) (*OCPP, error) {
 		case <-time.After(opt.ConnectTimeout):
 			return api.ErrTimeout
 		case <-p.HasConnected():
-			return configure(p)
+			return configure(ctx, p)
 		}
 	})
 	if err != nil {
 		return nil, err
 	}
-	station.MonitorReboot(ctx, func() error { return configure(station) })
 	var remote string
 	if opt.RemoteStart {
 		remote = opt.IDTag
@@ -99,6 +98,7 @@ func (opt ocppOptions) open(ctx context.Context) (*OCPP, error) {
 		cancel()
 		return nil, err
 	}
+	station.MonitorReboot(life, func() error { return configure(life, station) })
 	c := &OCPP{
 		Caps: implement.New(), cp: station, conn: port,
 		txProfile:           opt.ChargingProfile == "TxProfile",

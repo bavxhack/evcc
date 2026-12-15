@@ -1,6 +1,7 @@
 package ocpp
 
 import (
+	"context"
 	"fmt"
 	"sync/atomic"
 	"testing"
@@ -233,14 +234,26 @@ func TestMonitorRebootOnlyOnce(t *testing.T) {
 	cp.MonitorReboot(ctx, setup)
 	cp.MonitorReboot(ctx, setup)
 
-	// send a boot notification to trigger the monitor
-	cp.bootNotificationRequestC <- &core.BootNotificationRequest{
-		ChargePointModel: "TestModel",
-	}
+	_, err := cp.OnBootNotification(&core.BootNotificationRequest{ChargePointModel: "TestModel"})
+	require.NoError(t, err)
 
 	// wait for the goroutine to process it
 	require.Eventually(t, func() bool { return callCount.Load() == 1 }, time.Second, 10*time.Millisecond,
 		"setup should be called exactly once")
+}
+
+func TestMonitorRebootUsesLiveConnector(t *testing.T) {
+	cp := NewChargePoint(util.NewLogger("test"), nil, "test-cp")
+	first, cancel := context.WithCancel(t.Context())
+	var firstCalls, secondCalls atomic.Int32
+	cp.MonitorReboot(first, func() error { firstCalls.Add(1); return nil })
+	cancel()
+	cp.MonitorReboot(t.Context(), func() error { secondCalls.Add(1); return nil })
+
+	_, err := cp.OnBootNotification(&core.BootNotificationRequest{ChargePointModel: "TestModel"})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool { return secondCalls.Load() == 1 }, time.Second, time.Millisecond)
+	require.Zero(t, firstCalls.Load())
 }
 
 func TestConnectPublishesStatusChange(t *testing.T) {
