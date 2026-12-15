@@ -70,13 +70,17 @@ func (opt ocppOptions) open(ctx context.Context) (*OCPP, error) {
 		return p.Setup(ctx, opt.MeterValues, opt.MeterInterval, opt.ForcePowerCtrl, opt.NoChangeAvailability)
 	}
 	station, err := server.RegisterChargepoint(opt.StationID, func() *ocpp.CP { return ocpp.NewChargePoint(log, server, opt.StationID) }, func(p *ocpp.CP) error {
+		log.INFO.Printf("waiting for OCPP station %q to register (timeout %s)", p.ID(), opt.ConnectTimeout)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(opt.ConnectTimeout):
-			return api.ErrTimeout
+			return fmt.Errorf("waiting for OCPP station %q to register after %s: %w", p.ID(), opt.ConnectTimeout, api.ErrTimeout)
 		case <-p.HasConnected():
-			return configure(ctx, p)
+			if err := configure(ctx, p); err != nil {
+				return fmt.Errorf("configure OCPP station %q: %w", p.ID(), err)
+			}
+			return nil
 		}
 	})
 	if err != nil {

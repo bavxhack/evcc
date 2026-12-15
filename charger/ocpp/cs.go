@@ -14,10 +14,11 @@ import (
 )
 
 type registration struct {
-	mu     sync.RWMutex
-	setup  sync.RWMutex                            // serialises chargepoint setup
-	cp     *CP                                     // guarded by setup and CS mutexes
-	status map[int]*core.StatusNotificationRequest // guarded by mu mutex
+	transportConnected bool // guarded by CS mutex
+	mu                 sync.RWMutex
+	setup              sync.RWMutex                            // serialises chargepoint setup
+	cp                 *CP                                     // guarded by setup and CS mutexes
+	status             map[int]*core.StatusNotificationRequest // guarded by mu mutex
 }
 
 func newRegistration() *registration {
@@ -136,19 +137,31 @@ func (cs *CS) WithConnectorStatus(id string, connector int, fun func(status *cor
 	}
 }
 
-// RegisterChargepoint registers a charge point with the central system of returns an already registered charge point
+// RegisterChargepoint registers a charge point with the central system or returns an already registered charge point
 func (cs *CS) RegisterChargepoint(id string, newfun func() *CP, init func(*CP) error) (*CP, error) {
 	cs.mu.Lock()
 
-	// prepare shadow state
-	reg, registered := cs.regs[id]
-	if !registered {
+	// A station can connect before the charger configuration is loaded.
+	anonymous := id == ""
+	if anonymous && cs.regs[""] == nil {
+		for stationID, candidate := range cs.regs {
+			if candidate.cp != nil || !candidate.transportConnected {
+				continue
+			}
+			if id != "" {
+				cs.mu.Unlock()
+				return nil, errors.New("multiple OCPP stations connected, configure stationid explicitly")
+			}
+			id = stationID
+		}
+	}
+
+	reg := cs.regs[id]
+	if reg == nil {
 		reg = newRegistration()
 		cs.regs[id] = reg
 	}
-
 	cs.mu.Unlock()
-	cs.publish()
 
 	// serialise on chargepoint id
 	reg.setup.Lock()
@@ -161,23 +174,25 @@ func (cs *CS) RegisterChargepoint(id string, newfun func() *CP, init func(*CP) e
 	// setup already completed?
 	if cp != nil {
 		// duplicate registration of id empty
-		if id == "" {
+		if anonymous {
 			return nil, errors.New("cannot have >1 charge point with empty station id")
 		}
 
 		return cp, nil
 	}
 
-	// first time- create the charge point
 	cp = newfun()
+	if anonymous && id != "" {
+		cp.RegisterID(id)
+	}
 
 	cs.mu.Lock()
 	reg.cp = cp
-	cs.mu.Unlock()
-
-	if registered {
+	if reg.transportConnected {
 		cp.onTransportConnect()
 	}
+	cs.mu.Unlock()
+	cs.publish()
 
 	err := init(cp)
 	if err != nil {
@@ -187,6 +202,8 @@ func (cs *CS) RegisterChargepoint(id string, newfun func() *CP, init func(*CP) e
 			reg.cp = nil
 		}
 		cs.mu.Unlock()
+		cp.connect(false)
+		cs.publish()
 	}
 
 	return cp, err
@@ -199,6 +216,7 @@ func (cs *CS) NewChargePoint(chargePoint ocpp16.ChargePointConnection) {
 	// check for configured charge point
 	reg, ok := cs.regs[chargePoint.ID()]
 	if ok {
+		reg.transportConnected = true
 		cs.log.DEBUG.Printf("charge point connected: %s", chargePoint.ID())
 
 		// wait for BootNotification before marking as connected
@@ -219,6 +237,7 @@ func (cs *CS) NewChargePoint(chargePoint ocpp16.ChargePointConnection) {
 
 		// update id
 		cp.RegisterID(chargePoint.ID())
+		reg.transportConnected = true
 		cs.regs[chargePoint.ID()] = reg
 		delete(cs.regs, "")
 
@@ -230,7 +249,9 @@ func (cs *CS) NewChargePoint(chargePoint ocpp16.ChargePointConnection) {
 	}
 
 	// register unknown charge point
-	cs.regs[chargePoint.ID()] = newRegistration()
+	reg = newRegistration()
+	reg.transportConnected = true
+	cs.regs[chargePoint.ID()] = reg
 	cs.log.INFO.Printf("unknown charge point connected: %s", chargePoint.ID())
 
 	cs.mu.Unlock()
@@ -241,8 +262,17 @@ func (cs *CS) NewChargePoint(chargePoint ocpp16.ChargePointConnection) {
 func (cs *CS) ChargePointDisconnected(chargePoint ocpp16.ChargePointConnection) {
 	cs.log.DEBUG.Printf("charge point disconnected: %s", chargePoint.ID())
 
-	// station status only depends on the connection state, which connect publishes
-	if cp, err := cs.ChargepointByID(chargePoint.ID()); err == nil {
+	cs.mu.Lock()
+	reg := cs.regs[chargePoint.ID()]
+	if reg == nil {
+		cs.mu.Unlock()
+		return
+	}
+	reg.transportConnected = false
+	cp := reg.cp
+	cs.mu.Unlock()
+
+	if cp != nil {
 		cp.connect(false)
 	}
 }

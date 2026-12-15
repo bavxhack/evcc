@@ -28,6 +28,7 @@ func TestRegisterChargepointClearsCacheOnInitFailure(t *testing.T) {
 	var initialised *CP
 	cp, err := cs.RegisterChargepoint("test", newfun, func(cp *CP) error {
 		initialised = cp
+		assert.Nil(t, cp.bootTimer, "a previous registration attempt is not an active connection")
 		return nil
 	})
 	require.NoError(t, err)
@@ -41,4 +42,37 @@ func TestRegisterChargepointClearsCacheOnInitFailure(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Same(t, cp, cp2)
+}
+
+func TestRegisterAnonymousChargepointAlreadyConnected(t *testing.T) {
+	cs := &CS{
+		log: util.NewLogger("test"),
+		regs: map[string]*registration{
+			"offline": newRegistration(),
+			"online":  newRegistration(),
+		},
+	}
+	cs.regs["online"].transportConnected = true
+
+	cp, err := cs.RegisterChargepoint("", func() *CP {
+		return NewChargePoint(cs.log, cs, "")
+	}, func(cp *CP) error {
+		defer cp.connect(false)
+		assert.Equal(t, "online", cp.ID())
+		return nil
+	})
+	require.NoError(t, err)
+	configured, err := cs.ChargepointByID("online")
+	require.NoError(t, err)
+	require.Same(t, cp, configured)
+	require.NotContains(t, cs.regs, "")
+}
+
+func TestRegisterAnonymousChargepointAmbiguous(t *testing.T) {
+	cs := &CS{regs: map[string]*registration{
+		"first":  {transportConnected: true},
+		"second": {transportConnected: true},
+	}}
+	_, err := cs.RegisterChargepoint("", nil, nil)
+	require.ErrorContains(t, err, "configure stationid explicitly")
 }

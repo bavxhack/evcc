@@ -115,3 +115,17 @@ func (suite *ocppTestSuite) TestInvalidCalls() {
 		require.Equal(t, tc.result, reply[0])
 	}
 }
+
+func (suite *ocppTestSuite) TestAnonymousStationConnectedBeforeConfiguration() {
+	t := suite.T()
+	id := suite.stationID("early")
+	cp, _, _ := suite.startChargePoint(id, 1)
+	require.NoError(t, cp.Start(ocppTestUrl))
+	boot, err := cp.BootNotification("model", "vendor")
+	require.NoError(t, err)
+	require.Equal(t, core.RegistrationStatusPending, boot.Status)
+
+	device, err := NewOCPPFromConfig(t.Context(), map[string]any{"connecttimeout": "4s"})
+	require.NoError(t, err)
+	require.Equal(t, id, device.(*OCPP).cp.ID())
+}

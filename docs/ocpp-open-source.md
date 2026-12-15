@@ -43,6 +43,13 @@ loadpoints:
 
 Die Adressen lauten beispielsweise `ws://evcc.lan:8887/garage` und `ws://evcc.lan:8887/hof`. Subprotokoll ist `ocpp1.6`. Stromgrenzen sind Beispiele. Physische Absicherung, Phasen, Stationsgrenze und gemeinsame Stromkreise durch eine Fachkraft prüfen lassen. Eine funktionierende lokale Begrenzung ist auch bei Serverausfall erforderlich.
 
+Wenn der Einrichtungsdialog eine Station als unbekannt meldet, hat evcc ihre
+Stations-ID gesehen. Vergleiche die ID am Ende der WebSocket-URL mit
+`stationid` des verwendeten Ladegeräts. Bei einer einzigen bereits verbundenen,
+noch nicht zugeordneten Station ist auch die automatische Zuordnung möglich.
+Bei mehreren Kandidaten muss die Stations-ID eindeutig konfiguriert werden.
+Während der Geräteinitialisierung meldet die Oberfläche den Startstatus.
+
 ## TLS und Stationszugriff
 
 Im Standardbetrieb ist der Listener unverschlüsselt und ohne Stationskennwort. Nur in einem vertrauenswürdigen, isolierten Netz verwenden. Für WSS den obigen OCPP-Abschnitt ersetzen.
