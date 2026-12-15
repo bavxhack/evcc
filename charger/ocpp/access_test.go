@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	ocpp16 "github.com/lorenzodonini/ocpp-go/ocpp1.6"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,14 +36,16 @@ func TestStationTLS(t *testing.T) {
 		PasswordFile: file("auth", []byte(`{"garage":"test-only"}`)),
 	}
 	for _, invalid := range []Config{{TLSCert: cfg.TLSCert}, {PasswordFile: file("empty", []byte("{}"))}} {
-		_, err := stationServer(invalid)
+		_, _, err := stationServer(invalid)
 		require.Error(t, err)
 	}
-	server, err := stationServer(cfg)
+	server, validate, err := stationServer(cfg)
 	require.NoError(t, err)
-	go server.Start(0, "/{ws}")
+	cs := ocpp16.NewCentralSystem(nil, server)
+	cs.SetNewChargingStationValidationHandler(validate)
+	go cs.Start(0, "/{ws}")
 	require.Eventually(t, func() bool { return server.Addr() != nil }, 3*time.Second, 10*time.Millisecond)
-	defer server.Stop()
+	defer cs.Stop()
 	roots := x509.NewCertPool()
 	roots.AddCert(fixture.Certificate())
 	dialer := websocket.Dialer{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}, Subprotocols: []string{"ocpp1.6"}, HandshakeTimeout: 3 * time.Second}

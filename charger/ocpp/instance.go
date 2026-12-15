@@ -3,10 +3,10 @@ package ocpp
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
+	"net"
 	"net/http"
 	"net/url"
-	"strings"
+	"strconv"
 	"sync"
 	"time"
 
@@ -187,7 +187,14 @@ func ExternalUrl() string {
 	if secure {
 		u.Scheme = "wss"
 	}
-	u.Host = fmt.Sprintf("%s:%d", strings.Split(u.Host, ":")[0], 8887) // deliberately fixed, port configurability only for testing
+	listenerPort := port
+	if listenerPort == 0 {
+		listenerPort = 8887
+	}
+	u.Host = net.JoinHostPort(u.Hostname(), strconv.Itoa(listenerPort))
+	u.User = nil
+	u.RawQuery = ""
+	u.Fragment = ""
 
 	return u.String()
 }
@@ -204,7 +211,7 @@ func NewServer(cfg Config, networkExternalUrl string) {
 
 	log := util.NewLogger("ocpp")
 
-	transport, err := stationServer(cfg)
+	transport, validate, err := stationServer(cfg)
 	secure = cfg.TLSCert != ""
 	if err != nil {
 		instance = &CS{regs: make(map[string]*registration), log: log}
@@ -227,6 +234,8 @@ func NewServer(cfg Config, networkExternalUrl string) {
 	})
 
 	cs := ocpp16.NewCentralSystem(endpoint, server)
+	// The OCPP endpoint installs its own websocket validation hook at Start.
+	cs.SetNewChargingStationValidationHandler(validate)
 
 	inst := &CS{
 		log:           log,

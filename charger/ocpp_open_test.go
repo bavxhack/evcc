@@ -20,6 +20,7 @@ import (
 )
 
 func TestOCPPTemplatesWithoutToken(t *testing.T) {
+	withoutOCPPSponsor(t)
 	require.False(t, sponsor.IsAuthorized())
 	count := 0
 	for _, tmpl := range templates.ByClass(templates.Charger) {
@@ -87,6 +88,7 @@ func (suite *ocppTestSuite) TestOpenConnectors() {
 }
 
 func TestOCPPConnectDeadline(t *testing.T) {
+	withoutOCPPSponsor(t)
 	_, err := NewOCPPFromConfig(t.Context(), map[string]any{"stationid": "missing-device", "connecttimeout": "20ms"})
 	require.True(t, errors.Is(err, api.ErrTimeout), "%v", err)
 }

@@ -234,7 +234,11 @@ func runRoot(cmd *cobra.Command, args []string) {
 					Status: ocpp.GetStatus(),
 				}}
 			})
-			log.INFO.Printf("OCPP local url:    ws://127.0.0.1:%d/<stationId>", conf.Ocpp.Port)
+			scheme := "ws"
+			if ocpp.CurrentConfig().TLS {
+				scheme = "wss"
+			}
+			log.INFO.Printf("OCPP local url:    %s://127.0.0.1:%d/<stationId>", scheme, ocpp.Port())
 			if ocpp.ExternalUrl() != "" {
 				log.INFO.Printf("OCPP external url: %s/<stationId>", ocpp.ExternalUrl())
 			}

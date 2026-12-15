@@ -152,11 +152,11 @@ test.describe("ocpp", () => {
     // A local station can be validated and persisted without a sponsor token.
     const testResult = chargerModal.getByTestId("test-result");
     await testResult.getByRole("link", { name: "Validate" }).click();
-    await expect(testResult).toContainText("Status: successful");
+    // A station connected before validation needs the 5s BootNotification trigger.
+    await expect(testResult).toContainText("Status: successful", { timeout: 20000 });
     await chargerModal.getByRole("button", { name: "Save" }).click();
     await expect(chargerModal).toBeHidden();
-    await lpModal.getByRole("button", { name: "Save" }).click();
-    await expect(lpModal).toBeHidden();
+    await expect(lpModal.getByRole("heading", { name: "Charging point created" })).toBeVisible();
     await page.reload();
     await expect(page.getByTestId("loadpoint")).toContainText("OCPP Test Charger");
   });
