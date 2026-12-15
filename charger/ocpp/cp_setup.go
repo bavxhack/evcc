@@ -27,6 +27,8 @@ var setupConfigurationKeys = []string{
 }
 
 func (cp *CP) Setup(ctx context.Context, meterValues string, meterInterval time.Duration, forcePowerCtrl, noChangeAvailability bool) error {
+	cp.settings.Lock()
+	defer cp.settings.Unlock()
 	if !noChangeAvailability {
 		if err := cp.ChangeAvailabilityRequest(0, core.AvailabilityTypeOperative); err != nil {
 			cp.log.DEBUG.Printf("failed configuring availability: %v", err)
@@ -222,6 +224,8 @@ func withoutMeasurands(measurands, excluded []string) []string {
 }
 
 func (cp *CP) HasMeasurement(val types.Measurand) bool {
+	cp.settings.RLock()
+	defer cp.settings.RUnlock()
 	return hasProperty(cp.meterValuesSample, string(val))
 }
 
@@ -233,4 +237,17 @@ func (cp *CP) tryMeasurands(measurands string, key string) []string {
 		}
 	}
 	return accepted
+}
+
+type ProfileSettings struct {
+	ID, Stack           int
+	Unit                types.ChargingRateUnitType
+	Switchable, Trigger bool
+}
+
+// ProfileSettings returns a consistent snapshot during reboot negotiation.
+func (cp *CP) ProfileSettings() ProfileSettings {
+	cp.settings.RLock()
+	defer cp.settings.RUnlock()
+	return ProfileSettings{cp.ChargingProfileId, cp.StackLevel, cp.ChargingRateUnit, cp.PhaseSwitching, cp.HasRemoteTriggerFeature}
 }

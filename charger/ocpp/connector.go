@@ -78,7 +78,7 @@ func NewConnector(ctx context.Context, log *util.Logger, id int, cp *CP, idTag s
 	})
 
 	// only trigger if we don't already have a status
-	if !ok && cp.HasRemoteTriggerFeature {
+	if !ok && cp.ProfileSettings().Trigger {
 		if err := cp.TriggerMessageRequest(0, core.StatusNotificationFeatureName); err != nil {
 			cp.log.WARN.Printf("failed triggering StatusNotification: %v", err)
 		}
@@ -146,11 +146,14 @@ func (conn *Connector) WatchDog(ctx context.Context, timeout time.Duration) {
 }
 
 // Initialized waits for initial charge point status notification
-func (conn *Connector) Initialized() error {
+func (conn *Connector) Initialized() error { return conn.InitializedContext(context.Background()) }
+func (conn *Connector) InitializedContext(ctx context.Context) error {
 	trigger := time.After(Timeout / 2)
 	timeout := time.After(Timeout)
 	for {
 		select {
+		case <-ctx.Done():
+			return ctx.Err()
 		case <-conn.statusC:
 			return nil
 

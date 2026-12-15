@@ -15,6 +15,7 @@ import (
 // Since ocpp-go interfaces at charge point level, we need to manage multiple connector separately
 
 type CP struct {
+	settings    sync.RWMutex
 	mu          sync.RWMutex
 	cs          *CS // central system this charge point is registered with
 	log         *util.Logger
