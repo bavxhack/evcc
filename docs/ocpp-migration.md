@@ -55,3 +55,31 @@ docker run --rm -p 7070:7070 -p 8887:8887 \
 ```
 
 Bei TLS zusätzlich das Verzeichnis mit Zertifikat, Schlüssel und Stationsdatei einbinden. Ports nur im vorgesehenen Netz freigeben.
+
+
+## Docker-Images für Pull Requests
+
+Bei einem neuen oder wieder geöffneten Pull Request und bei jedem Push auf
+seinen Branch baut GitHub Actions ein Docker-Image für `linux/amd64`, sofern
+der Branch im selben Repository liegt. Der Workflow `PR Docker Artifact`
+verwendet den jeweiligen PR-Commit. In der Zusammenfassung des Laufs stehen
+der Download und der genaue `docker pull`-Befehl.
+
+Das Actions-Artefakt bleibt 14 Tage verfügbar. Nach dem Entpacken des ZIP-Archivs
+lässt sich das Image lokal importieren.
+
+```sh
+docker load -i evcc-image.tar.gz
+```
+
+Der Registry-Tag enthält die PR-Nummer und den vollständigen Commit-Hash.
+Für PR 1 lässt sich nach Abschluss des Workflows der aktuelle Stand mit GitHub CLI abrufen.
+
+```sh
+pr_commit=$(gh pr view 1 --repo bavxhack/evcc --json headRefOid --jq .headRefOid)
+docker pull "ghcr.io/bavxhack/evcc:pr-1-${pr_commit}"
+```
+
+Für ein privates GHCR-Paket benötigen Nutzer Leserechte auf das Paket. Ein
+öffentliches Paket erlaubt den Download ohne Registry-Anmeldung. Der Workflow
+benötigt Schreibzugriff auf das GHCR-Paket über das integrierte `GITHUB_TOKEN`.
