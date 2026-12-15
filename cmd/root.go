@@ -267,6 +267,11 @@ func runRoot(cmd *cobra.Command, args []string) {
 	socketHub := server.NewSocketHub()
 	httpd := server.NewHTTPd(fmt.Sprintf(":%d", conf.Network.Port), socketHub, customization)
 
+	authObject := auth.New()
+	if err := httpd.ProtectSite(conf.SitePassword, customization.Brand, authObject); err != nil {
+		log.FATAL.Fatal(err)
+	}
+
 	// start serving in background, watch for “routine‐only” errors
 	go func() {
 		if err := wrapFatalError(httpd.Server.ListenAndServe()); err != nil && err != http.ErrServerClosed {
@@ -521,8 +526,6 @@ func runRoot(cmd *cobra.Command, args []string) {
 		<-signalC                        // wait for signal
 		once.Do(func() { close(stopC) }) // signal loop to end
 	}()
-
-	authObject := auth.New()
 
 	// allow web access for vehicles
 	configureAuth(httpd.Router(), server.EnsureAuthHandler(authObject), valueChan)

@@ -93,6 +93,10 @@ func NewHTTPd(addr string, hub *SocketHub, custom Customization) *HTTPd {
 		})
 	})
 
+	router.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}).Methods(http.MethodGet, http.MethodHead)
+
 	// websocket
 	router.HandleFunc("/ws", socketHandler(hub))
 

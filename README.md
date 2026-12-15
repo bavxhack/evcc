@@ -52,6 +52,21 @@ Featured in [PV Magazine](https://www.pv-magazine.de/2022/01/14/mit-open-source-
 
 You'll find everything you need in our [documentation](https://docs.evcc.io/en/).
 
+### Optional dashboard login
+
+Set a private password in `evcc.yaml` and restart.
+
+```yaml
+sitepassword: "replace-with-a-private-password"
+```
+
+Omit `sitepassword` or set it to an empty string for open dashboard access.
+The login uses a password only. The session expires after 24 hours or when evcc
+restarts. Open `/login` to sign out. The existing admin login still controls
+admin access. REST clients can use an existing EVCC API key as a bearer token.
+Use HTTPS when accessing the login over an untrusted network. The unauthenticated
+`/healthz` endpoint returns only the HTTP health status.
+
 ## Contributing
 
 There are many ways to help, most of them without code. [docs.evcc.io/en/contribute](https://docs.evcc.io/en/contribute) gives an overview.

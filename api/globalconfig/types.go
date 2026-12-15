@@ -35,6 +35,7 @@ const (
 )
 
 type All struct {
+	SitePassword    string `json:"-" yaml:"-"`
 	Network         Network
 	Ocpp            ocpp.Config
 	Log             string
