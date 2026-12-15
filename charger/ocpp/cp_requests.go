@@ -38,7 +38,13 @@ func (cp *CP) GetCompositeScheduleRequest(connectorId int, duration int) (*smart
 		rc <- err
 	}, connectorId, duration)
 
-	return res, wait(err, rc)
+	if err := wait(err, rc); err != nil {
+		return nil, err
+	}
+	if res == nil {
+		return nil, api.ErrNotAvailable
+	}
+	return res, nil
 }
 
 func (cp *CP) RemoteStartTransactionRequest(connectorId int, idTag string) error {
@@ -62,7 +68,10 @@ func (cp *CP) SetChargingProfileRequest(connectorId int, profile *types.Charging
 	rc := make(chan error, 1)
 
 	err := cp.cs.SetChargingProfile(cp.id, func(request *smartcharging.SetChargingProfileConfirmation, err error) {
-		if err == nil && request != nil && request.Status != smartcharging.ChargingProfileStatusAccepted {
+		if err == nil && request == nil {
+			err = api.ErrNotAvailable
+		}
+		if err == nil && request.Status != smartcharging.ChargingProfileStatusAccepted {
 			err = errors.New(string(request.Status))
 		}
 
@@ -118,5 +127,11 @@ func (cp *CP) GetConfigurationRequest(keys ...string) (*core.GetConfigurationCon
 		rc <- err
 	}, keys)
 
-	return res, wait(err, rc)
+	if err := wait(err, rc); err != nil {
+		return nil, err
+	}
+	if res == nil {
+		return nil, api.ErrNotAvailable
+	}
+	return res, nil
 }

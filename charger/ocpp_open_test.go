@@ -12,6 +12,7 @@ import (
 	"github.com/evcc-io/evcc/api"
 	"github.com/evcc-io/evcc/util/sponsor"
 	"github.com/evcc-io/evcc/util/templates"
+	"github.com/gorilla/websocket"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/core"
 	"github.com/lorenzodonini/ocpp-go/ocpp1.6/types"
 	"github.com/stretchr/testify/require"
@@ -88,4 +89,27 @@ func (suite *ocppTestSuite) TestOpenConnectors() {
 func TestOCPPConnectDeadline(t *testing.T) {
 	_, err := NewOCPPFromConfig(t.Context(), map[string]any{"stationid": "missing-device", "connecttimeout": "20ms"})
 	require.True(t, errors.Is(err, api.ErrTimeout), "%v", err)
+}
+
+func (suite *ocppTestSuite) TestInvalidCalls() {
+	t := suite.T()
+	dialer := websocket.Dialer{Subprotocols: []string{"ocpp1.6"}, HandshakeTimeout: 5 * time.Second}
+	ws, resp, err := dialer.DialContext(t.Context(), ocppTestUrl+"/"+suite.stationID("invalid"), nil)
+	if resp != nil {
+		defer resp.Body.Close()
+	}
+	require.NoError(t, err)
+	defer ws.Close()
+	require.NoError(t, ws.SetReadDeadline(time.Now().Add(5*time.Second)))
+	for _, tc := range []struct {
+		action string
+		result float64
+	}{{"UnknownAction", 4}, {"StatusNotification", 4}, {"Heartbeat", 3}} {
+		require.NoError(t, ws.WriteJSON([]any{2, tc.action, tc.action, map[string]any{}}))
+		var reply []any
+		require.NoError(t, ws.ReadJSON(&reply))
+		require.GreaterOrEqual(t, len(reply), 3)
+		require.Equal(t, tc.action, reply[1])
+		require.Equal(t, tc.result, reply[0])
+	}
 }

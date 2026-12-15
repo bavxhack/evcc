@@ -38,7 +38,14 @@ func NewOCPPFromConfig(ctx context.Context, other map[string]any) (api.Charger, 
 
 // NewOCPP keeps the positional constructor for existing Go callers.
 func NewOCPP(ctx context.Context, station string, port int, token, samples string, interval time.Duration, watts, zero, relative, start, skipAvailability bool, deadline time.Duration) (*OCPP, error) {
-	return (ocppOptions{StationID: station, Connector: port, IDTag: token, MeterValues: samples, MeterInterval: interval, ForcePowerCtrl: watts, StackLevelZero: zero, ProfileKindRelative: relative, RemoteStart: start, NoChangeAvailability: skipAvailability, ConnectTimeout: deadline, Timeout: 30 * time.Second, ChargingProfile: "TxDefaultProfile"}).open(ctx)
+	opt := ocppOptions{
+		StationID: station, Connector: port, IDTag: token,
+		MeterValues: samples, MeterInterval: interval,
+		ForcePowerCtrl: watts, StackLevelZero: zero, ProfileKindRelative: relative,
+		RemoteStart: start, NoChangeAvailability: skipAvailability,
+		ConnectTimeout: deadline, Timeout: 30 * time.Second, ChargingProfile: "TxDefaultProfile",
+	}
+	return opt.open(ctx)
 }
 
 func (opt ocppOptions) open(ctx context.Context) (*OCPP, error) {
@@ -92,7 +99,12 @@ func (opt ocppOptions) open(ctx context.Context) (*OCPP, error) {
 		cancel()
 		return nil, err
 	}
-	c := &OCPP{Caps: implement.New(), cp: station, conn: port, txProfile: opt.ChargingProfile == "TxProfile", profileKindRelative: opt.ProfileKindRelative, stackLevelZero: opt.StackLevelZero, log: log, ctx: life, close: cancel}
+	c := &OCPP{
+		Caps: implement.New(), cp: station, conn: port,
+		txProfile:           opt.ChargingProfile == "TxProfile",
+		profileKindRelative: opt.ProfileKindRelative, stackLevelZero: opt.StackLevelZero,
+		log: log, ctx: life, close: cancel,
+	}
 	if station.HasMeasurement(types.MeasurandPowerActiveImport) || station.HasMeasurement(types.MeasurandCurrentImport) {
 		implement.Has(c, implement.Meter(port.CurrentPower))
 	}
@@ -134,13 +146,21 @@ type OCPP struct {
 	sent                                           bool
 }
 
+// Close cancels polling and releases the connector registration.
+func (c *OCPP) Close() error {
+	c.close()
+	return nil
+}
+
 func (c *OCPP) Connector() *ocpp.Connector { return c.conn }
+
 func (c *OCPP) LoadpointControl(lp loadpoint.API) {
 	c.mu.Lock()
 	c.lp = lp
 	c.mu.Unlock()
 	c.conn.OnStatusChange(lp.RequestUpdate)
 }
+
 func (c *OCPP) Identify() ([]string, error) {
 	if !c.cp.Connected() {
 		return nil, api.ErrTimeout
@@ -150,9 +170,11 @@ func (c *OCPP) Identify() ([]string, error) {
 	}
 	return nil, nil
 }
+
 func (c *OCPP) Diagnose() {
 	c.log.INFO.Printf("connector %d connected=%t", c.conn.ID(), c.cp.Connected())
 }
+
 func (c *OCPP) StatusReason() (api.Reason, error) {
 	s, err := c.conn.Status()
 	if err != nil {
@@ -166,6 +188,7 @@ func (c *OCPP) StatusReason() (api.Reason, error) {
 	}
 	return api.ReasonUnknown, nil
 }
+
 func (c *OCPP) Status() (api.ChargeStatus, error) {
 	s, err := c.conn.Status()
 	if err != nil {
@@ -177,13 +200,13 @@ func (c *OCPP) Status() (api.ChargeStatus, error) {
 	if err != nil {
 		return "", err
 	}
-	if c.sent && c.generation != c.conn.BootCount() || c.txProfile && tx != c.transaction {
+	if (c.sent && c.generation != c.conn.BootCount()) || (c.txProfile && tx != c.transaction) {
 		if err := c.write(c.applied); err != nil {
 			c.log.WARN.Println("profile restore pending")
 		}
 	}
 	switch s {
-	case core.ChargePointStatusAvailable, core.ChargePointStatusReserved:
+	case core.ChargePointStatusAvailable, core.ChargePointStatusUnavailable, core.ChargePointStatusReserved:
 		return api.StatusA, nil
 	case core.ChargePointStatusCharging:
 		return api.StatusC, nil
@@ -193,6 +216,7 @@ func (c *OCPP) Status() (api.ChargeStatus, error) {
 		return "", api.ErrNotAvailable
 	}
 }
+
 func (c *OCPP) Enabled() (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -200,22 +224,30 @@ func (c *OCPP) Enabled() (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if status == core.ChargePointStatusUnavailable || c.conn.Faulted() {
+		return false, nil
+	}
 	if c.sent {
 		return c.applied > 0, nil
 	}
 	return status == core.ChargePointStatusCharging || status == core.ChargePointStatusSuspendedEV, nil
 }
+
 func (c *OCPP) Enable(on bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !on {
 		return c.write(0)
 	}
+	if c.conn.Faulted() {
+		return api.ErrNotAvailable
+	}
 	if c.resume == 0 {
 		return c.write(6)
 	}
 	return c.write(c.resume)
 }
+
 func (c *OCPP) GetMaxCurrent() (float64, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -232,7 +264,9 @@ func (c *OCPP) GetMaxCurrent() (float64, error) {
 	}
 	return c.conn.GetMaxCurrent()
 }
+
 func (c *OCPP) MaxCurrent(amps int64) error { return c.MaxCurrentMillis(float64(amps)) }
+
 func (c *OCPP) MaxCurrentMillis(amps float64) error {
 	if amps < 0 || math.IsNaN(amps) || math.IsInf(amps, 0) || amps > math.MaxInt32 {
 		return errors.New("invalid OCPP current")
@@ -241,6 +275,7 @@ func (c *OCPP) MaxCurrentMillis(amps float64) error {
 	defer c.mu.Unlock()
 	return c.write(math.Floor(amps*10) / 10)
 }
+
 func (c *OCPP) selectPhases(n int) error {
 	if n != 1 && n != 3 {
 		return errors.New("expected one or three phases")
@@ -274,6 +309,9 @@ func (c *OCPP) write(amps float64) error {
 		case core.ChargePointStatusCharging, core.ChargePointStatusSuspendedEV, core.ChargePointStatusSuspendedEVSE:
 			return api.ErrNotAvailable
 		}
+	}
+	if amps > 0 && c.conn.Faulted() {
+		return api.ErrNotAvailable
 	}
 	boot := c.conn.BootCount()
 	if err := c.conn.SetChargingProfileRequest(c.createChargingProfile(amps, tx)); err != nil {
