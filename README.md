@@ -1,4 +1,10 @@
-# evcc 🚘☀️
+# bavxhack/evcc — independent fork
+
+This fork of [evcc](https://github.com/evcc-io/evcc) provides a new MIT-licensed local OCPP 1.6J charger driver. No sponsorship token is required for the 32 local OCPP templates. Existing exclusions still apply to other sponsor-required components. Build this branch to use the changes. The upstream badges and release links below refer to the original project.
+
+[OCPP setup](docs/ocpp-open-source.md) · [Migration and builds](docs/ocpp-migration.md) · [License audit](docs/ocpp-license-audit.md)
+
+## Upstream evcc 🚘☀️
 
 [![Build](https://github.com/evcc-io/evcc/actions/workflows/nightly.yml/badge.svg)](https://github.com/evcc-io/evcc/actions/workflows/nightly.yml)
 [![Statuspage](https://img.shields.io/badge/status-evcc.io-green?color=brightgreen&link=https%3A%2F%2Fstatus.evcc.io)](https://status.evcc.io/)
