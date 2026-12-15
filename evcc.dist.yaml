@@ -8,8 +8,7 @@ network:
   # externalurl is the user-configurable public url from outside
   externalurl: https://behind-reverse-proxy
 
-# Optional dashboard login. Omit sitepassword for open access.
-# sitepassword: "replace-with-a-private-password"
+# Set EVCC_SITEPASSWORD in the process environment to protect the dashboard.
 
 interval: 30s # control cycle interval. Interval <30s can lead to unexpected behavior, see https://docs.evcc.io/docs/reference/configuration/interval
 

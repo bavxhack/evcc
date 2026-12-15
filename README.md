@@ -54,13 +54,19 @@ You'll find everything you need in our [documentation](https://docs.evcc.io/en/)
 
 ### Optional dashboard login
 
-Set a private password in `evcc.yaml` and restart.
+Set `EVCC_SITEPASSWORD` in the evcc process environment and restart evcc.
+For Docker Compose, put the password in your local `.env` file and pass it
+through to the container.
 
 ```yaml
-sitepassword: "replace-with-a-private-password"
+environment:
+  - EVCC_SITEPASSWORD
 ```
 
-Omit `sitepassword` or set it to an empty string for open dashboard access.
+Recreate the container after changing its environment. A set environment
+variable takes precedence over the existing `sitepassword` entry in
+`evcc.yaml`. Set `EVCC_SITEPASSWORD=` for open access, or omit both settings.
+Do not commit the `.env` file with your password.
 The login uses a password only. The session expires after 24 hours or when evcc
 restarts. Open `/login` to sign out. The existing admin login still controls
 admin access. REST clients can use an existing EVCC API key as a bearer token.

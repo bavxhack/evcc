@@ -268,7 +268,11 @@ func runRoot(cmd *cobra.Command, args []string) {
 	httpd := server.NewHTTPd(fmt.Sprintf(":%d", conf.Network.Port), socketHub, customization)
 
 	authObject := auth.New()
-	if err := httpd.ProtectSite(conf.SitePassword, customization.Brand, authObject); err != nil {
+	sitePassword := conf.SitePassword
+	if password, configured := os.LookupEnv("EVCC_SITEPASSWORD"); configured {
+		sitePassword = password
+	}
+	if err := httpd.ProtectSite(sitePassword, customization.Brand, authObject); err != nil {
 		log.FATAL.Fatal(err)
 	}
 
