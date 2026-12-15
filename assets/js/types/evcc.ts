@@ -400,6 +400,8 @@ export type YamlSource = "file" | "db" | undefined;
 
 /** OCPP server configuration. */
 export interface OcppConfig {
+  /** Whether the listener requires TLS. */
+  tls?: boolean;
   /** Port the OCPP server listens on. */
   port: number;
 }

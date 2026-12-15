@@ -23,7 +23,11 @@ import (
 )
 
 type Config struct {
-	Port int `json:"port"`
+	TLS          bool   `json:"tls,omitempty" mapstructure:"-"`
+	TLSCert      string `json:"-"`
+	TLSKey       string `json:"-"`
+	PasswordFile string `json:"-"`
+	Port         int    `json:"port"`
 }
 
 // ForwarderMode is the access an upstream service has to a station.
@@ -106,6 +110,7 @@ var (
 	instance    *CS
 	started     func() error // memoized listen; set in NewServer, runs once
 	port        = 8887
+	secure      bool
 	boundPort   int
 	externalUrl string
 )
@@ -179,6 +184,9 @@ func ExternalUrl() string {
 	}
 
 	u.Scheme = "ws"
+	if secure {
+		u.Scheme = "wss"
+	}
 	u.Host = fmt.Sprintf("%s:%d", strings.Split(u.Host, ":")[0], 8887) // deliberately fixed, port configurability only for testing
 
 	return u.String()
@@ -186,7 +194,7 @@ func ExternalUrl() string {
 
 // CurrentConfig returns the current runtime OCPP configuration.
 func CurrentConfig() Config {
-	return Config{Port: port}
+	return Config{Port: port, TLS: secure}
 }
 
 // NewServer builds the OCPP central system without starting it.
@@ -196,7 +204,14 @@ func NewServer(cfg Config, networkExternalUrl string) {
 
 	log := util.NewLogger("ocpp")
 
-	server := &interceptingServer{Server: ws.NewServer()}
+	transport, err := stationServer(cfg)
+	secure = cfg.TLSCert != ""
+	if err != nil {
+		instance = &CS{regs: make(map[string]*registration), log: log}
+		started = func() error { return err }
+		return
+	}
+	server := &interceptingServer{Server: transport}
 	server.SetCheckOriginHandler(func(r *http.Request) bool { return true })
 
 	timeouts := ws.NewServerTimeoutConfig()
@@ -207,7 +222,7 @@ func NewServer(cfg Config, networkExternalUrl string) {
 
 	endpoint := ocppj.NewServer(server, dispatcher, nil, core.Profile, remotetrigger.Profile, smartcharging.Profile, security.Profile, firmware.Profile)
 	endpoint.SetInvalidMessageHook(func(client ws.Channel, err *ocpp.Error, rawMessage string, parsedFields []any) *ocpp.Error {
-		log.ERROR.Printf("%v (%s)", err, rawMessage)
+		log.ERROR.Println("invalid OCPP message")
 		return nil
 	})
 

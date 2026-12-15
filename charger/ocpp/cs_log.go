@@ -1,56 +1,50 @@
 package ocpp
 
-import (
-	"fmt"
-	"strings"
-)
+// ocpp-go diagnostics may include complete frames, credentials and RFID tags.
+// Emit only direction markers. Request errors are handled by the caller.
+import "strings"
 
 func (cs *CS) print(s string) {
-	// for _, p := range []string{
-	// 	"completed request",
-	// 	"dispatched request",
-	// 	"enqueued CALL",
-	// 	"handling incoming",
-	// 	"sent CALL",
-	// 	"started timeout",
-	// 	"timeout canceled",
-	// } {
-	// 	if strings.HasPrefix(s, p) {
-	// 		return
-	// 	}
-	// }
-
-	var ok bool
-	if s, ok = strings.CutPrefix(s, "sent JSON message to"); ok {
-		s = "send" + s
-	} else if s, ok = strings.CutPrefix(s, "received JSON message from"); ok {
-		s = "recv" + s
-	}
-	if ok {
-		cs.log.TRACE.Println(s)
+	switch {
+	case strings.HasPrefix(s, "sent JSON message to"):
+		cs.log.TRACE.Println("OCPP frame sent")
+	case strings.HasPrefix(s, "received JSON message from"):
+		cs.log.TRACE.Println("OCPP frame received")
 	}
 }
 
 func (cs *CS) Debug(args ...any) {
-	cs.print(fmt.Sprintln(args...))
+	if len(args) > 0 {
+		if s, ok := args[0].(string); ok {
+			cs.print(s)
+		}
+	}
 }
 
 func (cs *CS) Debugf(f string, args ...any) {
-	cs.print(fmt.Sprintf(f, args...))
+	cs.print(f)
 }
 
 func (cs *CS) Info(args ...any) {
-	cs.print(fmt.Sprintln(args...))
+	if len(args) > 0 {
+		if s, ok := args[0].(string); ok {
+			cs.print(s)
+		}
+	}
 }
 
 func (cs *CS) Infof(f string, args ...any) {
-	cs.print(fmt.Sprintf(f, args...))
+	cs.print(f)
 }
 
 func (cs *CS) Error(args ...any) {
-	cs.print(fmt.Sprintln(args...))
+	if len(args) > 0 {
+		if s, ok := args[0].(string); ok {
+			cs.print(s)
+		}
+	}
 }
 
 func (cs *CS) Errorf(f string, args ...any) {
-	cs.print(fmt.Sprintf(f, args...))
+	cs.print(f)
 }
