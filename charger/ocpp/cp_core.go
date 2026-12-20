@@ -29,7 +29,7 @@ func (cp *CP) OnBootNotification(request *core.BootNotificationRequest) (*core.B
 
 	cp.markRebooted()
 
-	// Notify the reboot monitor (and the initial Setup). The channel is
+	// Notify initial Setup. The channel is
 	// buffered (size 1) and coalescing: if an older notification is still
 	// queued, drop it so the consumer always re-initializes against the most
 	// recent BootNotification. This matters when a charge point reboot-loops
@@ -43,6 +43,8 @@ func (cp *CP) OnBootNotification(request *core.BootNotificationRequest) (*core.B
 	case cp.bootNotificationRequestC <- request:
 	default:
 	}
+
+	cp.scheduleRebootSetup()
 
 	// publish last, the status callback may block on a full update channel
 	cp.publishStatus(changed)

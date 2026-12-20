@@ -1,4 +1,10 @@
-# evcc 🚘☀️
+# bavxhack/evcc — independent fork
+
+This fork of [evcc](https://github.com/evcc-io/evcc) provides a new MIT-licensed local OCPP 1.6J charger driver. No sponsorship token is required for the 32 local OCPP templates. Existing exclusions still apply to other sponsor-required components. Build this branch to use the changes. The upstream badges and release links below refer to the original project.
+
+[OCPP setup](docs/ocpp-open-source.md) · [Migration and builds](docs/ocpp-migration.md) · [License audit](docs/ocpp-license-audit.md)
+
+## Upstream evcc 🚘☀️
 
 [![Build](https://github.com/evcc-io/evcc/actions/workflows/nightly.yml/badge.svg)](https://github.com/evcc-io/evcc/actions/workflows/nightly.yml)
 [![Statuspage](https://img.shields.io/badge/status-evcc.io-green?color=brightgreen&link=https%3A%2F%2Fstatus.evcc.io)](https://status.evcc.io/)
@@ -45,6 +51,27 @@ Featured in [PV Magazine](https://www.pv-magazine.de/2022/01/14/mit-open-source-
 ## Getting Started
 
 You'll find everything you need in our [documentation](https://docs.evcc.io/en/).
+
+### Optional dashboard login
+
+Set `EVCC_SITEPASSWORD` in the evcc process environment and restart evcc.
+For Docker Compose, put the password in your local `.env` file and pass it
+through to the container.
+
+```yaml
+environment:
+  - EVCC_SITEPASSWORD
+```
+
+Recreate the container after changing its environment. A set environment
+variable takes precedence over the existing `sitepassword` entry in
+`evcc.yaml`. Set `EVCC_SITEPASSWORD=` for open access, or omit both settings.
+Do not commit the `.env` file with your password.
+The login uses a password only. The session expires after 24 hours or when evcc
+restarts. Open `/login` to sign out. The existing admin login still controls
+admin access. REST clients can use an existing EVCC API key as a bearer token.
+Use HTTPS when accessing the login over an untrusted network. The unauthenticated
+`/healthz` endpoint returns only the HTTP health status.
 
 ## Contributing
 

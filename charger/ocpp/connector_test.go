@@ -775,3 +775,32 @@ func (suite *connTestSuite) TestErrorStatus() {
 		})
 	}
 }
+
+func (suite *connTestSuite) TestInvalidSamplesDoNotReplaceOrRefreshPower() {
+	makeReport := func(value string, unit types.UnitOfMeasure) *core.MeterValuesRequest {
+		return &core.MeterValuesRequest{MeterValue: []types.MeterValue{{
+			Timestamp: types.NewDateTime(suite.clock.Now()),
+			SampledValue: []types.SampledValue{{
+				Value: value, Unit: unit, Measurand: types.MeasurandPowerActiveImport,
+			}},
+		}}}
+	}
+
+	suite.conn.txnId = 1
+	_, err := suite.conn.OnMeterValues(makeReport(" 1400 ", types.UnitOfMeasureW))
+	suite.Require().NoError(err)
+	for _, value := range []string{"NaN", "+Inf", "bad", "1e308"} {
+		suite.clock.Add(time.Second)
+		_, err := suite.conn.OnMeterValues(makeReport(value, types.UnitOfMeasureKW))
+		suite.Require().NoError(err)
+		power, err := suite.conn.CurrentPower()
+		suite.Require().NoError(err)
+		suite.Equal(1400.0, power, value)
+	}
+
+	suite.clock.Add(2 * Timeout)
+	_, err = suite.conn.OnMeterValues(makeReport("-Inf", types.UnitOfMeasureW))
+	suite.Require().NoError(err)
+	_, err = suite.conn.CurrentPower()
+	suite.ErrorIs(err, api.ErrTimeout)
+}

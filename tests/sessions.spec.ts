@@ -627,3 +627,102 @@ test.describe("chart axis scale", async () => {
     ]);
   });
 });
+
+test.describe("monthly export", () => {
+  test("prefills, downloads and keeps history filters", async ({ page }) => {
+    await page.setViewportSize(mobile);
+    await page.goto(
+      "/#/sessions?year=2023&month=5&vehicle=wei%C3%9Fes%20Model%203&loadpoint=Garage"
+    );
+    const historyUrl = page.url();
+    const open = page.getByRole("button", { name: "Monthly export" });
+    const modal = page
+      .getByRole("dialog", { includeHidden: true })
+      .filter({ hasText: "Monthly export" });
+    await open.click();
+    await expectModalVisible(modal);
+    await expect(modal.getByLabel("Month", { exact: true })).toBeFocused();
+    await expect(modal.getByLabel("Month", { exact: true })).toHaveValue("5");
+    await expect(modal.getByLabel("Year")).toHaveValue("2023");
+    await expect(modal.getByLabel("Vehicle")).toHaveValue("weißes Model 3");
+    await expect(modal.getByLabel("Charging point")).toHaveValue("Garage");
+    await expect(modal.getByRole("status")).toHaveText("1 charging session");
+
+    const downloadPromise = page.waitForEvent("download");
+    await modal.getByRole("link", { name: "Download as Excel" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("session-2023-05.xlsx");
+    expect(await download.failure()).toBeNull();
+
+    await modal.getByLabel("Month", { exact: true }).selectOption("6");
+    await expect(modal.getByRole("status")).toHaveText("No charging sessions match your selection");
+    await expect(modal.getByRole("button", { name: "Download as Excel" })).toBeDisabled();
+    await modal.getByRole("button", { name: "Cancel" }).click();
+    await expect(modal).toBeHidden();
+    await expect(open).toBeFocused();
+    expect(page.url()).toBe(historyUrl);
+    await open.click();
+    await expect(modal.getByLabel("Month", { exact: true })).toHaveValue("5");
+    await expect(modal.getByRole("status")).toHaveText("1 charging session");
+  });
+
+  test("disables download when the preview request fails", async ({ page }) => {
+    await page.route(/\/api\/sessions\?year=2023&month=5$/, (route) =>
+      route.fulfill({ status: 503 })
+    );
+    await page.goto("/#/sessions?year=2023&month=5");
+    await page.getByRole("button", { name: "Monthly export" }).click();
+    const modal = page.getByRole("dialog").filter({ hasText: "Monthly export" });
+    await expect(modal.getByRole("status")).toHaveText("Could not load matching charging sessions");
+    await expect(modal.getByRole("button", { name: "Download as Excel" })).toBeDisabled();
+  });
+
+  test("downloads through the native app", async ({ page }) => {
+    await enableAppContext(page);
+    await page.goto("/#/sessions?year=2023&month=5");
+    await page.getByRole("button", { name: "Monthly export" }).click();
+    const modal = page
+      .getByRole("dialog", { includeHidden: true })
+      .filter({ hasText: "Monthly export" });
+    await modal.getByLabel("Vehicle").selectOption("blauer e-Golf");
+    await expect(modal.getByRole("status")).toHaveText("2 charging sessions");
+    await modal.getByRole("link", { name: "Download as Excel" }).click();
+    const event = await expectAppEvent(page);
+    expect(event).toMatchObject({
+      type: "download",
+      url: expect.stringContaining("year=2023&month=5&vehicle=blauer+e-Golf&format=xlsx"),
+    });
+  });
+});
+
+test("exports an unassigned session at a historical charging point", async ({ page }) => {
+  await page.goto("/#/sessions?year=2023&month=7");
+  const sessionUrl = "/api/session/6";
+  const historicalName = "Frühere Garage & Hof";
+  expect(
+    await page.request.put(sessionUrl, {
+      data: { vehicle: null, loadpoint: historicalName },
+    })
+  ).toBeOK();
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: "Monthly export" }).click();
+    const modal = page.getByRole("dialog").filter({ hasText: "Monthly export" });
+    await expect(modal.getByRole("status")).toHaveText("2 charging sessions");
+    await modal.getByLabel("Vehicle").selectOption({ label: "Without a vehicle" });
+    await modal.getByLabel("Charging point").selectOption(historicalName);
+    await expect(modal.getByRole("status")).toHaveText("1 charging session");
+    const link = modal.getByRole("link", { name: "Download as Excel" });
+    const href = await link.getAttribute("href");
+    const params = new URL(href!, page.url()).searchParams;
+    expect(params.has("vehicle")).toBe(true);
+    expect(params.get("vehicle")).toBe("");
+    expect(params.get("loadpoint")).toBe(historicalName);
+  } finally {
+    expect(
+      await page.request.put(sessionUrl, {
+        data: { vehicle: "blauer e-Golf", loadpoint: "Carport" },
+      })
+    ).toBeOK();
+  }
+});

@@ -6,7 +6,7 @@ products:
       generic: Viaris
 capabilities: ["dim"]
 requirements:
-  evcc: ["sponsorship", "skiptest"]
+  evcc: ["skiptest"]
 protocols: [ocpp]
 params:
   - preset: ocpp

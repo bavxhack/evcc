@@ -1027,7 +1027,9 @@ paths:
           schema:
             type: string
             enum:
+              - json
               - csv
+              - xlsx
         - name: lang
           in: query
           description: Language (defaults to accept header)
@@ -1036,7 +1038,7 @@ paths:
             example: de
         - name: month
           in: query
-          description: Month filter, in the time zone of the instance
+          description: Month of session start in the time zone of the instance. Requires year.
           schema:
             type: integer
             example: 2
@@ -1048,6 +1050,18 @@ paths:
           schema:
             type: integer
             example: 2025
+        - name: vehicle
+          in: query
+          allowEmptyValue: true
+          description: Exact stored vehicle name. Omit for all vehicles or send vehicle= for sessions without a vehicle.
+          schema:
+            type: string
+        - name: loadpoint
+          in: query
+          allowEmptyValue: true
+          description: Exact stored charging point name. Omit for all charging points or send loadpoint= for sessions without a charging point.
+          schema:
+            type: string
       responses:
         "200":
           description: Success
@@ -1060,8 +1074,13 @@ paths:
                 description: Download csv-file
                 type: string
                 format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                description: Excel workbook
+                type: string
+                format: binary
         "400":
-          description: Invalid year or month
+          description: Invalid query, year or month
   /config/currency:
     put:
       operationId: setCurrency

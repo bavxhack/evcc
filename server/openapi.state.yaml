@@ -1524,6 +1524,9 @@ components:
       description: OCPP server configuration.
       type: object
       properties:
+        tls:
+          description: Whether the listener requires TLS.
+          type: boolean
         port:
           description: Port the OCPP server listens on.
           type: number

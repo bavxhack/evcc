@@ -2061,6 +2061,16 @@
     "title": "Charging Session"
   },
   "sessions": {
+    "monthlyExport": {
+      "title": "Monthly export",
+      "unassignedVehicle": "Without a vehicle",
+      "unassignedLoadpoint": "Without a charging point",
+      "count": "{count} charging session | {count} charging sessions",
+      "empty": "No charging sessions match your selection",
+      "loading": "Loading charging sessions",
+      "error": "Could not load matching charging sessions",
+      "download": "Download as Excel"
+    },
     "addedRange": "Range",
     "avgPower": "⌀ Power",
     "avgPrice": "⌀ Price",

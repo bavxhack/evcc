@@ -154,8 +154,17 @@
 						@show-session="showDetails"
 					/>
 				</Card>
-				<div class="d-flex align-items-baseline gap-2 my-3">
+				<div class="d-flex flex-wrap align-items-baseline gap-2 my-3">
 					<DownloadButton :label="$t('general.download')" :href="downloadHref()" />
+					<button
+						type="button"
+						class="btn btn-outline-secondary"
+						data-bs-toggle="modal"
+						data-bs-target="#sessionExportModal"
+						:disabled="loading"
+					>
+						{{ $t("sessions.monthlyExport.title") }}
+					</button>
 					<button
 						v-if="!showTable"
 						class="btn btn-link text-muted"
@@ -165,6 +174,13 @@
 					</button>
 				</div>
 			</main>
+			<SessionExportModal
+				:sessions="sessions"
+				:initial-month="shownMonth"
+				:initial-year="shownYear"
+				:vehicle-filter="vehicleFilter"
+				:loadpoint-filter="loadpointFilter"
+			/>
 			<SessionDetailsModal
 				:session="selectedSession"
 				:vehicles="vehicleList"
@@ -187,6 +203,7 @@ import formatter, { POWER_UNIT } from "../mixins/formatter";
 import api from "../api";
 import store from "../store";
 import SessionDetailsModal from "../components/Sessions/SessionDetailsModal.vue";
+import SessionExportModal from "../components/Sessions/SessionExportModal.vue";
 import SessionTable from "../components/Sessions/SessionTable.vue";
 import EnergyHistoryChart from "../components/Sessions/EnergyHistoryChart.vue";
 import EnergyGroupedChart from "../components/Sessions/EnergyGroupedChart.vue";
@@ -220,6 +237,7 @@ export default defineComponent({
 	components: {
 		SessionDetailsModal,
 		SessionTable,
+		SessionExportModal,
 		TopHeader: Header,
 		Card,
 		DownloadButton,

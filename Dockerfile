@@ -70,10 +70,10 @@ RUN --mount=type=cache,target=${GOCACHE} --mount=type=cache,target=${GOMODCACHE}
 FROM alpine:3.23@sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11
 
 # add labels
-LABEL org.opencontainers.image.documentation="https://docs.evcc.io"
-LABEL org.opencontainers.image.source="https://github.com/evcc-io/evcc"
-LABEL org.opencontainers.image.url="https://github.com/evcc-io/evcc"
-LABEL org.opencontainers.image.licenses="MIT"
+LABEL org.opencontainers.image.documentation="https://github.com/bavxhack/evcc/tree/feature/open-source-ocpp/docs"
+LABEL org.opencontainers.image.source="https://github.com/bavxhack/evcc"
+LABEL org.opencontainers.image.url="https://github.com/bavxhack/evcc"
+LABEL org.opencontainers.image.licenses="MIT AND LicenseRef-evcc-exclusions"
 
 WORKDIR /app
 
@@ -108,7 +108,7 @@ HEALTHCHECK \
   --timeout=5s \
   --start-period=30s \
   --retries=3 \
-  CMD wget -qO /dev/null "http://localhost:${EVCC_NETWORK_PORT:-7070}" || exit 1
+  CMD wget -Y off -qO /dev/null "http://localhost:${EVCC_NETWORK_PORT:-7070}/healthz" || exit 1
 
 ENTRYPOINT [ "/app/entrypoint.sh" ]
 CMD [ "evcc" ]
