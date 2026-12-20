@@ -2061,6 +2061,16 @@
     "title": "Ladevorgang"
   },
   "sessions": {
+    "monthlyExport": {
+      "title": "Monatsexport",
+      "unassignedVehicle": "Ohne Fahrzeug",
+      "unassignedLoadpoint": "Ohne Ladepunkt",
+      "count": "{count} Ladevorgang | {count} Ladevorgänge",
+      "empty": "Keine Ladevorgänge für diese Auswahl",
+      "loading": "Ladevorgänge werden geladen",
+      "error": "Die passenden Ladevorgänge konnten nicht geladen werden",
+      "download": "Als Excel herunterladen"
+    },
     "addedRange": "Reichweite",
     "avgPower": "⌀ Leistung",
     "avgPrice": "⌀ Preis",

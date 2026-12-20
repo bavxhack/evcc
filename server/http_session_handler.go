@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -58,12 +59,18 @@ func sessionHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, errors.New("invalid session query"))
+		return
+	}
+
 	var res session.Sessions
 
 	tx := db.Instance.Where("charged_kwh>=0.05")
 
 	filename := "session"
-	if year := r.URL.Query().Get("year"); year != "" {
+	if year := query.Get("year"); year != "" {
 		y, err := strconv.Atoi(year)
 		if err != nil || y <= 2000 {
 			jsonError(w, http.StatusBadRequest, fmt.Errorf("invalid year: %s", year))
@@ -74,7 +81,7 @@ func sessionHandler(w http.ResponseWriter, r *http.Request) {
 		from := time.Date(y, 1, 1, 0, 0, 0, 0, time.Local)
 		to := from.AddDate(1, 0, 0)
 
-		if month := r.URL.Query().Get("month"); month != "" {
+		if month := query.Get("month"); month != "" {
 			m, err := strconv.Atoi(month)
 			if err != nil || m < 1 || m > 12 {
 				jsonError(w, http.StatusBadRequest, fmt.Errorf("invalid month: %s", month))
@@ -88,10 +95,18 @@ func sessionHandler(w http.ResponseWriter, r *http.Request) {
 
 		// created is stored as text with its utc offset, compare instants
 		tx = tx.Where("unixepoch(created) >= ? AND unixepoch(created) < ?", from.Unix(), to.Unix())
-	} else if r.URL.Query().Get("month") != "" {
+	} else if query.Get("month") != "" {
 		jsonError(w, http.StatusBadRequest, errors.New("month requires year"))
 		return
 	}
+
+	if query.Has("vehicle") {
+		tx = tx.Where("COALESCE(vehicle, '') = ?", query.Get("vehicle"))
+	}
+	if query.Has("loadpoint") {
+		tx = tx.Where("COALESCE(loadpoint, '') = ?", query.Get("loadpoint"))
+	}
+	tx = tx.WithContext(r.Context())
 
 	// TODO support other databases than Sqlite
 	if txn := tx.Order("unixepoch(created) DESC, id DESC").Find(&res); txn.Error != nil {
@@ -107,7 +122,7 @@ func sessionHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	format := r.URL.Query().Get("format")
+	format := query.Get("format")
 
 	if format == "json" {
 		jsonAttachment(w, res, filename)
@@ -115,7 +130,7 @@ func sessionHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if format == "csv" || format == "xlsx" {
-		lang := r.URL.Query().Get("lang")
+		lang := query.Get("lang")
 		if lang == "" {
 			// get request language
 			lang = r.Header.Get("Accept-Language")
@@ -124,7 +139,7 @@ func sessionHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		ctx := context.WithValue(context.Background(), locale.Locale, lang)
+		ctx := context.WithValue(r.Context(), locale.Locale, lang)
 		exportResult(ctx, w, format, &res, filename)
 		return
 	}
